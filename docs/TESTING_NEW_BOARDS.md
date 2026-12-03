@@ -35,6 +35,17 @@ Close LEDBlinky, DOF / DirectOutput, WLED's own app and anything else that drive
    should show P1_B1's colour. Leave it on **White** for a minute: it must stay lit (LED-Next resends the frame
    every second, so WLED doesn't fall back to its own effect).
 
+## ServoStik
+1. Plug it in, start LED-Next in Hardware mode. The log should list it:
+   `device N: VID D209 PID 1700 … → ServoStik (4/8-way joystick; new and untested …)`.
+2. In the **Boards** tab tick **ServoStik: switch 4-way / 8-way when a game launches**. The status should say
+   `ServoStik found` and how many MAME games have joystick ways (needs a LEDBlinky import first).
+3. In LaunchBox / BigBox launch a 4-way game (Pac-Man) and exit it, then an 8-way one (Street Fighter II). The log
+   shows `ServoStik → 4-way (pacman is 4-way in MAME's list): ServoStik done.` and `→ 8-way (the game exited)`.
+   Does the stick really turn, both ways?
+4. Send back the device line, the `ServoStik →` lines and what the stick did. If it says `refused it` or `failed`,
+   the SDK calls may differ from what LED-Next assumes (`PacSetServoStik4Way()` / `PacSetServoStik8Way()`).
+
 ## What to send back
 Open an issue with the **"Board test report"** template on GitHub (or paste into any issue):
 - The board, its firmware version (Pinscape: its version; strip: the sketch or WLED version, LED type and count).

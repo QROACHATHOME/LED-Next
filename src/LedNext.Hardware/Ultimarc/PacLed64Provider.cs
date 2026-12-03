@@ -1,4 +1,5 @@
 using LedNext.Core;
+using LedNext.Core.Joysticks;
 
 namespace LedNext.Hardware.Ultimarc;
 
@@ -7,9 +8,13 @@ namespace LedNext.Hardware.Ultimarc;
 /// I-PAC Ultimate I/O (IDs 1–2, written from Ultimarc's documentation, not yet tested). Which board a device is
 /// comes from <see cref="BoardModels.Identify"/>.
 /// </summary>
-public sealed class PacLed64Provider : ILedBoardProvider
+public sealed class PacLed64Provider : ILedBoardProvider, IJoystickRestrictorSource
 {
     private bool _initialized;
+    private List<IJoystickRestrictor> _restrictors = new();
+
+    /// <summary>The ServoStik(s) found by the last <see cref="Discover"/>: one entry, since the SDK switches them all at once.</summary>
+    public IReadOnlyList<IJoystickRestrictor> Restrictors => _restrictors;
 
     public PacLed64Provider(string? dllPath) => PacDriveNative.Configure(dllPath);
 
@@ -38,6 +43,7 @@ public sealed class PacLed64Provider : ILedBoardProvider
         AppLog.Info($"PacDrive SDK reports {count} Ultimarc device(s).");
         var boards = new List<ILedBoard>();
         var seen = new HashSet<string>();
+        int servoStiks = 0;
 
         for (int index = 0; index < count; index++)
         {
@@ -46,9 +52,12 @@ public sealed class PacLed64Provider : ILedBoardProvider
             int type = SafeCall(() => PacDriveNative.PacGetDeviceType(index));
             int version = SafeCall(() => PacDriveNative.PacGetVersionNumber(index));
             var found = BoardModels.Identify(vid, pid, type);
+            bool servoStik = found is null && BoardModels.IsServoStik(vid, pid, type);
             AppLog.Info($"  device {index}: VID {vid:X4} PID {pid:X4} type {type} version {version}" +
-                        (found is null ? " (not an LED board LED-Next drives)" :
+                        (servoStik ? " → ServoStik (4/8-way joystick; new and untested, please report how it behaves)" :
+                         found is null ? " (not an LED board LED-Next drives)" :
                          $" → {found.Model.NameFor(found.BoardId)}{(found.Mode is { } m ? $", {m} mode" : "")}"));
+            if (servoStik) servoStiks++;
             if (found is null) continue;
 
             if (!seen.Add(found.Key))
@@ -69,6 +78,7 @@ public sealed class PacLed64Provider : ILedBoardProvider
             boards.Add(board);
         }
 
+        if (servoStiks > 0) _restrictors = new() { new ServoStik(servoStiks) };
         return boards.OrderBy(b => b.Key).ToArray();
     }
 
@@ -76,6 +86,7 @@ public sealed class PacLed64Provider : ILedBoardProvider
 
     private void Shutdown()
     {
+        _restrictors = new();
         if (!_initialized) return;
         try { PacDriveNative.PacShutdown(); }
         catch (Exception ex) { AppLog.Error("PacShutdown failed", ex); }

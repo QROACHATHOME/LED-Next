@@ -76,8 +76,10 @@ public sealed class FrontEndController : IDisposable
         if (m.Event == FrontEndEvents.Started)
         {
             _shows.FrontEndStarted(m.Source); // the start-up show, if one is picked; selections wait for it
+            _session.ServoStik.FrontEnd($"{m.Source ?? "the front end"} started");
             return;
         }
+        _lastGame = null;
         ILightSource? lights = null;
         bool launch = false, closed = false;
         string what = m.Title ?? m.Platform ?? m.Event;
@@ -102,6 +104,10 @@ public sealed class FrontEndController : IDisposable
                 ShowRequested?.Invoke();
                 return;
         }
+
+        // ServoStik: the game's ways at launch, the front-end setting after it (also for a game not in the library).
+        if (launch || (m.Event == FrontEndEvents.Launch && lights is null)) ServoStikLaunch(m);
+        else if (closed || m.Event == FrontEndEvents.Exit) _session.ServoStik.FrontEnd(closed ? "the front end closed" : "the game exited");
 
         // The lamp lifecycle decides what the panel shows (a running game keeps it; an exit ends the game).
         var life = _lamps.Lifecycle;
@@ -133,6 +139,16 @@ public sealed class FrontEndController : IDisposable
         // Button labels read aloud: after a launch, stopped by the exit.
         if (launch && lights is not null) _lamps.Speech.GameLaunched(lights, what);
         else if (closed || m.Event == FrontEndEvents.Exit) _lamps.Speech.Stop(closed ? "the front end closed" : "front end exit");
+    }
+
+    /// <summary>The game LightGame resolved last (platform, game), for the ServoStik.</summary>
+    private (string Platform, string Game)? _lastGame;
+
+    private void ServoStikLaunch(FrontEndMessage m)
+    {
+        // A game not in the library still switches: to the setting for other games.
+        var (platform, game) = _lastGame ?? (m.Platform ?? "", m.Title ?? "");
+        _session.ServoStik.GameLaunched(platform, game);
     }
 
     /// <summary>
@@ -195,6 +211,7 @@ public sealed class FrontEndController : IDisposable
             return null;
         }
         // The game's own MAME install may put its buttons on other keys than the cabinet's map assumes.
+        _lastGame = (f.Platform, f.Game);
         var (map, keys) = _session.ControlMapFor(f.Platform, f.Game, g.GameId);
         var lights = GameLightResolver.Resolve(db, f.Platform, f.Game, map, config.Panel);
         if (keys is not null) lights = lights with { From = $"{lights.From}; {keys}" };

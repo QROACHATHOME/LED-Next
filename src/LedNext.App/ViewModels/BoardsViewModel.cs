@@ -20,6 +20,8 @@ public sealed partial class BoardsViewModel : ObservableObject
         // Start on the model of the first configured board, so a cabinet with only Ultimate I/O boards shows them.
         if (BoardModels.Find(session.Config.Wiring.Boards.FirstOrDefault()?.Model) is { } first) _addModel = first;
         Rebuild();
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        session.ServoStik.TableLoaded += () => dispatcher?.BeginInvoke(() => OnPropertyChanged(nameof(ServoStikStatus)));
     }
 
     public ObservableCollection<BoardViewModel> Boards { get; } = new();
@@ -40,6 +42,61 @@ public sealed partial class BoardsViewModel : ObservableObject
         var online = _session.Engine.Boards.ToDictionary(b => b.Key);
         foreach (var vm in Boards)
             vm.Status = online.TryGetValue(vm.Key, out var b) ? (b.IsSimulated ? "Simulated" : "Online") : "Not detected";
+        OnPropertyChanged(nameof(ServoStikStatus));
+    }
+
+    // ---- ServoStik ------------------------------------------------------------------------------
+
+    public sealed record WaysOption(string Label, int Ways);
+
+    public IReadOnlyList<WaysOption> FrontEndWaysOptions { get; } =
+        [new("8-way", 8), new("4-way", 4), new("Leave as the last game set it", 0)];
+
+    public IReadOnlyList<WaysOption> OtherGamesWaysOptions { get; } = [new("8-way", 8), new("4-way", 4)];
+
+    private Core.Joysticks.ServoStikSettings ServoStikSettings => _session.Config.Hardware.ServoStik;
+
+    public bool ServoStikEnabled
+    {
+        get => ServoStikSettings.Enabled;
+        set { if (ServoStikSettings.Enabled == value) return; ServoStikSettings.Enabled = value; ServoStikChanged(); }
+    }
+
+    public int ServoStikFrontEndWays
+    {
+        get => ServoStikSettings.FrontEndWays;
+        set { if (ServoStikSettings.FrontEndWays == value) return; ServoStikSettings.FrontEndWays = value; ServoStikChanged(); }
+    }
+
+    public int ServoStikOtherGamesWays
+    {
+        get => ServoStikSettings.OtherGamesWays;
+        set { if (ServoStikSettings.OtherGamesWays == value) return; ServoStikSettings.OtherGamesWays = value; ServoStikChanged(); }
+    }
+
+    public string ServoStikStatus
+    {
+        get
+        {
+            var servo = _session.ServoStik;
+            var found = _session.Config.Hardware.Mode != HardwareMode.Hardware
+                ? "Simulator: nothing is switched; the log shows what would be"
+                : servo.ServoStiksFound > 0 ? "ServoStik found" : "No ServoStik found (plug it in, then rescan the boards)";
+            var ways = !ServoStikEnabled ? "" : servo.KnownGames > 0
+                ? $" · joystick ways of {servo.KnownGames:N0} MAME games"
+                : " · no MAME joystick ways read yet (needs a LEDBlinky import)";
+            return found + ways;
+        }
+    }
+
+    private void ServoStikChanged()
+    {
+        _session.MarkDirty();
+        _session.ServoStik.SettingsChanged();
+        OnPropertyChanged(nameof(ServoStikEnabled));
+        OnPropertyChanged(nameof(ServoStikFrontEndWays));
+        OnPropertyChanged(nameof(ServoStikOtherGamesWays));
+        OnPropertyChanged(nameof(ServoStikStatus));
     }
 
     public void RefreshUsage()

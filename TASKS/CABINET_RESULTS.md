@@ -797,5 +797,13 @@ which lights no buttons. They asked for a fallback that copies MAME's lights int
   plugin" folder); `tools/build-plugin-release.ps1` is gone. New `LaunchBoxApiTests` compares the stand-in with
   the installed LaunchBox (14.1.0.5 here: passes; a fake member makes it fail).
 - Cabinet (LaunchBox 14.1, .NET 10): installed the .NET 8 plugin. LaunchBox 20:23 and BigBox 20:25 loaded it,
-  BigBox started LED-Next itself, browsing lit every game (25-40 ms), no plugin errors. No game was launched in
-  this test. Not yet confirmed on 13.22: needs a tester after the next release.
+  BigBox started LED-Next itself, browsing lit every game (25-40 ms), no plugin errors. Launch and exit
+  work (Street Fighter III 3rd Strike from BigBox, 20:28). Not yet confirmed on 13.22: needs a tester after the next release.
+
+# ServoStik switching (2026-12-02, no ServoStik on the cabinet)
+- Installed; config 15 → 16. Turned on in the Boards tab: read the joystick ways of 11,666 MAME games from
+  C:\LEDBlinky\LEDBlinkyMinimizedMame.xml in under 0.1 s.
+- First try: Jump Jump (ADULT_GAMES) didn't switch and logged nothing: that platform wasn't seen as MAME and the stick
+  was already 8-way. Fixed: platforms of MAME roms count (20 here, ADULT_GAMES included), every decision is logged.
+- Then: BigBox started → `ServoStik → 8-way`; Pac-Man → `4-way (pacman is 4-way in MAME's list)` 1 ms after the
+  launch message; exit → `8-way (the game exited)`; each ended "no ServoStik found". Real hardware untested.

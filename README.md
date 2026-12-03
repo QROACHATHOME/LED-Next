@@ -73,6 +73,10 @@ Tested on a 4-player cabinet with two Ultimarc PacLED64 boards, LaunchBox/BigBox
   - **LED strips**: addressable RGB LEDs (WS2812 / SK6812) on an Arduino or Teensy with an Adalight sketch, or on
     WLED, over a serial port. Wire single LEDs to buttons (RGB buttons with LEDs inside), or give a run of LEDs to
     one control, for lighting around the cabinet or a lit marquee.
+- Ultimarc **ServoStik** (a joystick a servo turns between 4-way and 8-way), **new and untested on a real one**: off
+  by default, turned on in the **Boards** tab. When a front end launches a game it turns to the game's ways from
+  MAME's machine list (read from the LEDBlinky folder); after the game (and when the front end starts or closes) to
+  the front-end setting, 8-way by default. Games MAME doesn't describe get the setting for other games (8-way).
 - Add or remove boards in the **Boards** tab.
 - **Simulator** mode: everything works with no boards attached.
 - Not supported yet: Ultimarc's I-PAC LED and U-HID, Pinscape's own (non LED-Wiz) protocol, WLED over the network.

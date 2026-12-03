@@ -121,6 +121,15 @@ public static class BoardModels
 
     public const int LedWizVendorId = 0xFAFA, LedWizFirstProduct = 0x00F0;
 
+    /// <summary>
+    /// Ultimarc ServoStik (4/8-way joystick): USB product 0x1700; SDK device type 3 is assumed from the SDK's device
+    /// list (unknown, PacDrive, U-HID, ServoStik, NanoLED, PacLED64, Ultimate I/O). NOT TESTED on a real ServoStik.
+    /// </summary>
+    public const int ServoStikProduct = 0x1700, SdkTypeServoStik = 3;
+
+    public static bool IsServoStik(int vendorId, int productId, int sdkType) =>
+        vendorId == UltimarcVendorId && (productId == ServoStikProduct || sdkType == SdkTypeServoStik);
+
     /// <summary>A PacDrive output is on at this value and above (25 %), so dimmed colours still light it.</summary>
     public const byte OnOffThreshold = 64;
 

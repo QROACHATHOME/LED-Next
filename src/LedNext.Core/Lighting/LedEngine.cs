@@ -76,6 +76,32 @@ public sealed class LedEngine : IDisposable
 
     public void ApplyConfig(CabinetConfig config) => _snapshot = PanelSnapshot.From(config);
 
+    /// <summary>How many joystick restrictors (ServoStiks) the current provider found.</summary>
+    public int JoystickRestrictorCount
+    {
+        get { lock (_outputLock) return (_provider as Joysticks.IJoystickRestrictorSource)?.Restrictors.Count ?? 0; }
+    }
+
+    /// <summary>
+    /// Switches every joystick restrictor (ServoStik) to 4 or 8 ways, under the output lock like every other hardware
+    /// call. Never throws. Returns what happened, for the log.
+    /// </summary>
+    public string SetJoystickWays(int ways)
+    {
+        lock (_outputLock)
+        {
+            var restrictors = (_provider as Joysticks.IJoystickRestrictorSource)?.Restrictors ?? [];
+            if (restrictors.Count == 0) return "no ServoStik found";
+            var results = new List<string>();
+            foreach (var r in restrictors)
+            {
+                try { results.Add(r.SetWays(ways) ? $"{r.Name} done" : $"{r.Name} refused it"); }
+                catch (Exception ex) { results.Add($"{r.Name} failed: {ex.Message}"); }
+            }
+            return string.Join("; ", results);
+        }
+    }
+
     /// <summary>
     /// Blacks out and releases the current boards, then discovers boards from <paramref name="provider"/>.
     /// Runs under the output lock so it never overlaps a write.

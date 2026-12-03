@@ -32,6 +32,21 @@
                     <Button Content="Add" Command="{Binding AddBoardCommand}" Margin="8,0,0,0" />
                     <TextBlock Text="{Binding AddNote}" Foreground="{StaticResource AppTextDim}" VerticalAlignment="Center" Margin="12,0" />
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <CheckBox Content="ServoStik: switch 4-way / 8-way when a game launches" IsChecked="{Binding ServoStikEnabled}" VerticalAlignment="Center"
+                              ToolTip="Ultimarc ServoStik. When a front end launches a game, the stick turns to the game's ways from MAME's machine list (read from the LEDBlinky folder); games MAME doesn't describe get the setting for other games. Nothing moves while browsing." />
+                    <StackPanel Orientation="Horizontal" IsEnabled="{Binding ServoStikEnabled}">
+                        <TextBlock Text="Front end" VerticalAlignment="Center" Margin="14,0,6,0" />
+                        <ComboBox ItemsSource="{Binding FrontEndWaysOptions}" DisplayMemberPath="Label" SelectedValuePath="Ways"
+                                  SelectedValue="{Binding ServoStikFrontEndWays}" Width="190"
+                                  ToolTip="The stick's ways while no game runs: after a game exits, and when the front end starts or closes." />
+                        <TextBlock Text="Other games" VerticalAlignment="Center" Margin="14,0,6,0" />
+                        <ComboBox ItemsSource="{Binding OtherGamesWaysOptions}" DisplayMemberPath="Label" SelectedValuePath="Ways"
+                                  SelectedValue="{Binding ServoStikOtherGamesWays}" Width="70"
+                                  ToolTip="For games MAME's list doesn't describe (TeknoParrot, PC games…)." />
+                    </StackPanel>
+                    <TextBlock Text="{Binding ServoStikStatus}" Foreground="{StaticResource AppTextDim}" VerticalAlignment="Center" Margin="12,0" />
+                </StackPanel>
                 <TextBlock Text="{Binding ShownNote}" Foreground="{StaticResource AppTextDim}" Margin="0,4,0,0">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">

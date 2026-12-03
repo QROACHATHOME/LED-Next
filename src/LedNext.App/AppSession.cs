@@ -38,9 +38,14 @@ public sealed class AppSession : IDisposable
             AppLog.Error("Could not open the game library; the Games tab is disabled", ex);
         }
 
+        ServoStik = new ServoStikController(this);
+
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _saveTimer.Tick += (_, _) => SaveNow();
     }
+
+    /// <summary>Switches the ServoStik(s) 4-way / 8-way per launched game (off unless turned on).</summary>
+    public ServoStikController ServoStik { get; }
 
     public string ConfigPath { get; }
     public CabinetConfig Config { get; }
@@ -164,7 +169,12 @@ public sealed class AppSession : IDisposable
         _saveTimer.Start();
     }
 
-    public IReadOnlyList<ILedBoard> Rescan() => Engine.ReplaceProvider(BoardProviders.Create(Config));
+    public IReadOnlyList<ILedBoard> Rescan()
+    {
+        var boards = Engine.ReplaceProvider(BoardProviders.Create(Config));
+        ServoStik.Forget(); // a ServoStik plugged in (or back) is in an unknown state
+        return boards;
+    }
 
     public string ConfigDirectory => Path.GetDirectoryName(ConfigPath)!;
 

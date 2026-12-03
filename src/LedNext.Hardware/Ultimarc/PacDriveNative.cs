@@ -110,4 +110,16 @@ internal static class PacDriveNative
     [DllImport(Lib, CallingConvention = CallingConvention.StdCall)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool PacSetLEDStates(int id, ushort data);
+
+    /// <summary>
+    /// ServoStik: turns the restrictor of every ServoStik attached to 4-way / 8-way. No device index. Exported by the
+    /// cabinet's PacDrive64.dll (checked in its export table); NOT TESTED on a real ServoStik (the cabinet has none).
+    /// </summary>
+    [DllImport(Lib, CallingConvention = CallingConvention.StdCall)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool PacSetServoStik4Way();
+
+    [DllImport(Lib, CallingConvention = CallingConvention.StdCall)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool PacSetServoStik8Way();
 }

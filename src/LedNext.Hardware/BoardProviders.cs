@@ -1,4 +1,5 @@
 using LedNext.Core;
+using LedNext.Core.Joysticks;
 using LedNext.Hardware.Hid;
 using LedNext.Hardware.Serial;
 using LedNext.Hardware.Ultimarc;
@@ -22,9 +23,13 @@ public static class BoardProviders
 /// Every kind of real board at once: Ultimarc's (PacDrive SDK), LED-Wiz (HID) and LED strips (serial). One failing
 /// (the PacDrive DLL missing, say) doesn't stop the others.
 /// </summary>
-public sealed class CompositeBoardProvider(params ILedBoardProvider[] providers) : ILedBoardProvider
+public sealed class CompositeBoardProvider(params ILedBoardProvider[] providers) : ILedBoardProvider, IJoystickRestrictorSource
 {
     public string Name => "Hardware";
+
+    /// <summary>Joystick restrictors (ServoStiks) the providers found in their last discovery.</summary>
+    public IReadOnlyList<IJoystickRestrictor> Restrictors =>
+        providers.OfType<IJoystickRestrictorSource>().SelectMany(p => p.Restrictors).ToArray();
 
     public IReadOnlyList<ILedBoard> Discover()
     {

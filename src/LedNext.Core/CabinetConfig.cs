@@ -16,6 +16,8 @@ public sealed class HardwareSettings
     public HardwareMode Mode { get; set; } = HardwareMode.Simulator;
     /// <summary>Full path to PacDrive64.dll / PacDrive32.dll. Empty = look next to the exe.</summary>
     public string? PacDriveDllPath { get; set; }
+    /// <summary>Switching an Ultimarc ServoStik between 4-way and 8-way per game. Added in config version 16, off.</summary>
+    public LedNext.Core.Joysticks.ServoStikSettings ServoStik { get; set; } = new();
 }
 
 /// <summary>Everything about the physical cabinet: panel layout, wiring and output settings.</summary>
@@ -33,8 +35,9 @@ public sealed class CabinetConfig
     /// 14 = adds the NanoLED, PacDrive, LED-Wiz and LED strip boards: a strip's ledCount / serialPort / baudRate /
     /// segments on its board (absent on every other board, so nothing changes).
     /// 15 = adds <see cref="FrontEnds"/>: the folders picked in the Front ends tab (empty: found where they usually are).
+    /// 16 = adds Hardware.ServoStik (off, so nothing changes).
     /// </summary>
-    public const int CurrentVersion = 15;
+    public const int CurrentVersion = 16;
 
     public int Version { get; set; } = CurrentVersion;
     public PanelLayout Panel { get; set; } = new();

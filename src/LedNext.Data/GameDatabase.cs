@@ -994,6 +994,28 @@ public sealed partial class GameDatabase : IGameLibrary
     /// lights (source "MAME fallback: …"). Customized games are left alone. Platforms that already use MAME's data
     /// (Cave, ZiNc) don't need it. Runs after every import; copied games then have lights and are skipped.
     /// </summary>
+    /// <summary>
+    /// Platforms whose game names are MAME roms: MAME, the platforms that use MAME's data (Naomi, Model 2…), and arcade
+    /// platforms where at least 4 in 5 games are MAME roms (the MAME fallback's rule, e.g. a LaunchBox "Adult Games").
+    /// </summary>
+    public HashSet<string> MameRomPlatforms()
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var c = Connect();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT key FROM platforms WHERE uses_mame = 1 OR key = 'MAME'
+            UNION
+            SELECT g.platform FROM games g
+            WHERE g.platform <> 'MAME'
+            GROUP BY g.platform
+            HAVING SUM(EXISTS(SELECT 1 FROM games m WHERE m.platform = 'MAME' AND m.name = g.name)) * 5 >= COUNT(*) * 4
+            """;
+        using var r = cmd.ExecuteReader();
+        while (r.Read()) keys.Add(r.GetString(0));
+        return keys;
+    }
+
     private void CopyLightsFromMame()
     {
         if (GetPlatform("MAME") is null) return;

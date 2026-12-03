@@ -233,6 +233,17 @@
 - [ ] Maybe later: WLED over the network (DDP / UDP realtime), Pinscape's own protocol (more than 32 outputs),
       the wiring wizard skipping strip pins in runs
 
+## ServoStik (2026-12-02) — needs an online tester
+- [x] Switches every ServoStik 4-way / 8-way through the PacDrive SDK (`PacSetServoStik4Way` / `8Way`, exported by
+      the cabinet's DLL; no index), under the engine's output lock. Found by USB product 1700 or SDK type 3 (both
+      assumed). Config v16 `hardware.servoStik` (off; frontEndWays 8, otherGamesWays 8). Ways per game from
+      LEDBlinkyMinimizedMame.xml (11,666 MAME games here), clones take the parent's; used on MAME and on platforms
+      of MAME roms (`GameDatabase.MameRomPlatforms`, 20 here). Switches on a front-end launch only, back on exit /
+      front end started / closed; nothing while browsing. Boards tab row. 334 tests
+- [x] Cabinet (no ServoStik): BigBox started → 8-way, Pac-Man → 4-way, exit → 8-way, each "no ServoStik found"
+- [ ] A report from someone with a ServoStik (docs/TESTING_NEW_BOARDS.md, "ServoStik")
+- [ ] Maybe later: a per-game override in the Games tab; games started without a front end (MAME by hand)
+
 ## Ultimate I/O (2026-11-14) — needs online testers
 - [x] I-PAC Ultimate I/O support from Ultimarc's documentation (`BoardModels`, `UltimarcLedBoard`, Boards tab add /
       remove, LEDBlinky "ULTIMATE" controllers). 96 pins; batch write only for big changes. Simulator-checked (add,

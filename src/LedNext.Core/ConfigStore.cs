@@ -123,7 +123,16 @@ public static class ConfigStore
             AppLog.Info("Config upgraded from version 14 to 15 (adds the Front ends tab's folders, none picked).");
             config.Version = 15;
         }
+        if (config.Version < 16)
+        {
+            // v16 added Hardware.ServoStik, off: the joystick is never switched until it is turned on.
+            AppLog.Info("Config upgraded from version 15 to 16 (adds ServoStik switching, off).");
+            config.Version = 16;
+        }
         config.FrontEnds ??= new();
+        config.Hardware ??= new();
+        config.Hardware.ServoStik ??= new();
+        config.Hardware.ServoStik.Normalize();
         foreach (var board in config.Wiring.Boards)
         {
             if (BoardModels.Find(board.Model)?.IsStrip != true) continue;
