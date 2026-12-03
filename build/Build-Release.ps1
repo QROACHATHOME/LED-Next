@@ -3,12 +3,13 @@
   Builds the LED-Next release downloads into dist\:
     LED-Next-<version>-win-x64.zip                 LED-Next.exe (3 MB, needs the .NET 8 Desktop Runtime)
     LED-Next-<version>-win-x64-self-contained.zip  LED-Next.exe (about 65 MB, no .NET needed)
-  Each zip holds LED-Next.exe, LedNextCmd.exe and front-ends\ (the other front ends' helpers, see
-  docs\FRONT_ENDS.md), "Install LED-Next.cmd", tools\install.ps1, tools\install-launchbox-plugin.ps1,
-  README.md and VERSION.txt. Unzip, close LED-Next/LaunchBox/BigBox, double-click "Install LED-Next.cmd".
+  Each zip holds LED-Next.exe, LedNextCmd.exe, front-ends\ (the other front ends' helpers, see
+  docs\FRONT_ENDS.md), "LaunchBox plugin\", "Install LED-Next.cmd", tools\install.ps1,
+  tools\install-launchbox-plugin.ps1, README.md and VERSION.txt. Unzip, close LED-Next/LaunchBox/BigBox,
+  double-click "Install LED-Next.cmd".
 
-  The LaunchBox plugin is NOT built here: it must be built against LaunchBox's own DLL, on a PC with LaunchBox
-  (tools\build-plugin-release.ps1 makes LED-Next-LaunchBox-plugin-<version>.zip, attached to the same release).
+  The LaunchBox plugin is built for .NET 8 against the stand-in (tools\LaunchBoxPluginStubs), so it loads in
+  LaunchBox 13 (.NET 9) and 14 (.NET 10). LaunchBox's own DLL is never shipped.
 
 .EXAMPLE
   .\build\Build-Release.ps1                  # version from Directory.Build.props
@@ -37,7 +38,20 @@ foreach ($p in 'LedNext.Cmd', 'LedNext.PinballX', 'LedNext.Playnite') {
     dotnet build "src/$p/$p.csproj" -c Release "-p:Version=$Version" -o (Join-Path $helpers $p) -nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "dotnet build $p failed ($LASTEXITCODE)" }
 }
+# The LaunchBox / BigBox plugin, the same files in both zips. install.ps1 installs it from "LaunchBox plugin\".
+$plugin = Join-Path $out 'LaunchBox plugin'
+# Not with -o: that would put the stand-in's own Unbroken.LaunchBox.Plugins.dll in the same folder.
+dotnet build src/LedNext.LaunchBox/LedNext.LaunchBox.csproj -c Release "-p:Version=$Version" -nologo -v q
+if ($LASTEXITCODE -ne 0) { throw "dotnet build LedNext.LaunchBox failed ($LASTEXITCODE)" }
+$pluginBuild = Join-Path $root 'src\LedNext.LaunchBox\bin\Release\net8.0-windows'
+if (Test-Path (Join-Path $pluginBuild 'Unbroken.LaunchBox.Plugins.dll')) { throw "Unbroken.LaunchBox.Plugins.dll is in the plugin output; it must not be shipped." }
+New-Item -ItemType Directory -Force $plugin | Out-Null
+foreach ($f in 'LedNext.LaunchBox.dll', 'LedNext.LaunchBox.pdb', 'LedNext.FrontEnd.dll', 'LedNext.FrontEnd.pdb', 'LedNext.LaunchBox.buildinfo') {
+    Copy-Item (Join-Path $pluginBuild $f) $plugin
+}
+
 function Copy-FrontEndHelpers([string]$dir) {
+    Copy-Item $plugin $dir -Recurse
     Copy-Item (Join-Path $helpers 'LedNext.Cmd\LedNextCmd.exe') $dir
     $pbx = New-Item -ItemType Directory -Force (Join-Path $dir 'front-ends\PinballX')
     Copy-Item (Join-Path $helpers 'LedNext.PinballX\LED-Next PinballX Plugin.dll') $pbx

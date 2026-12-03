@@ -1,16 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    COMPILE-TIME STAND-IN for LaunchBox's Unbroken.LaunchBox.Plugins.dll, so the plugin builds on a PC
-    without LaunchBox. Only the members the LED-Next plugin uses, written from LaunchBox's plugin docs
-    (not checked against the real 14.1 DLL). Never shipped: the plugin references it with Private=false,
-    and on the cabinet the plugin is built against the real DLL instead (see LedNext.LaunchBox.csproj).
+    COMPILE-TIME STAND-IN for LaunchBox's Unbroken.LaunchBox.Plugins.dll. The LED-Next plugin is always built
+    against it, for .NET 8, so it loads in LaunchBox 13 (.NET 9) and 14 (.NET 10) alike. Only the members the
+    plugin uses. Checked against an installed LaunchBox by tests/LedNext.Tests/LaunchBoxApiTests.cs (the
+    interfaces the plugin implements must match exactly). Never shipped: the plugin references it with
+    Private=false, and LaunchBox provides the real DLL at run time.
   -->
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net8.0</TargetFramework>
     <AssemblyName>Unbroken.LaunchBox.Plugins</AssemblyName>
     <RootNamespace>Unbroken.LaunchBox.Plugins</RootNamespace>
-    <!-- Low, so a plugin built against the stand-in would still bind to the real (newer) assembly. -->
+    <!-- Low, so the plugin binds to the real (newer) assembly LaunchBox has loaded. -->
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>

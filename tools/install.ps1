@@ -193,7 +193,7 @@ elseif (-not $hasLaunchBox) { "No LaunchBox at $LaunchBox; plugin skipped (pass 
 elseif ($fromRelease) {
     $prebuilt = Join-Path $repo "LaunchBox plugin"
     if (Test-Path (Join-Path $prebuilt "LedNext.LaunchBox.dll")) { & $pluginScript -LaunchBox $LaunchBox -LedNextExe $exe -Prebuilt $prebuilt }
-    else { Write-Warning "This release folder has no 'LaunchBox plugin' folder. Download LED-Next-LaunchBox-plugin-*.zip from the same release, unzip it into this folder and run the installer again." }
+    else { Write-Warning "This release folder has no 'LaunchBox plugin' folder, so the LaunchBox plugin was not installed. Download the release zip again (it includes the plugin since 0.2.1)." }
 }
 else { & $pluginScript -LaunchBox $LaunchBox -LedNextExe $exe }
 

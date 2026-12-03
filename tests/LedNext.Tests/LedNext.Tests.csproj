@@ -14,6 +14,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
     <PackageReference Include="xunit" Version="2.5.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+    <!-- LaunchBoxApiTests: reads LaunchBox's plugin DLL as metadata only. -->
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,6 +26,7 @@
     <ProjectReference Include="..\..\src\LedNext.Core\LedNext.Core.csproj" />
     <ProjectReference Include="..\..\src\LedNext.Data\LedNext.Data.csproj" />
     <ProjectReference Include="..\..\src\LedNext.FrontEnd.Lite\LedNext.FrontEnd.Lite.csproj" />
+    <ProjectReference Include="..\..\tools\LaunchBoxPluginStubs\LaunchBoxPluginStubs.csproj" />
   </ItemGroup>
 
 </Project>

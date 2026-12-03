@@ -789,3 +789,13 @@ which lights no buttons. They asked for a fallback that copies MAME's lights int
 - **16 Nov, 0.2.0 installed (other front ends):** config upgraded 14 → 15 without warnings; both PacLED64s found
   as before; it made `D:\LED-Next\LEDBlinky-stand-in\LEDBlinky.exe` (in its own folder). Plugin 0.2.0 built here
   against LaunchBox 14.1.0.5 and attached to the release. User: BigBox lighting works correctly.
+
+# LaunchBox plugin for .NET 8 (2026-12-02)
+- Reports: LED-Next didn't work with **LaunchBox 13.22**. 13.19+ runs on **.NET 9** (LaunchBox forum); our plugin was
+  built for .NET 10 against 14.1's DLL, which .NET 9 can't load. Fix: the plugin is always built for
+  `net8.0-windows` against `tools/LaunchBoxPluginStubs`; GitHub builds it into both release zips ("LaunchBox
+  plugin" folder); `tools/build-plugin-release.ps1` is gone. New `LaunchBoxApiTests` compares the stand-in with
+  the installed LaunchBox (14.1.0.5 here: passes; a fake member makes it fail).
+- Cabinet (LaunchBox 14.1, .NET 10): installed the .NET 8 plugin. LaunchBox 20:23 and BigBox 20:25 loaded it,
+  BigBox started LED-Next itself, browsing lit every game (25-40 ms), no plugin errors. No game was launched in
+  this test. Not yet confirmed on 13.22: needs a tester after the next release.

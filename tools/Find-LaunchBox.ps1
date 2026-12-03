@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Finds the LaunchBox install folder (dot-sourced by install.ps1, install-launchbox-plugin.ps1 and
-  build-plugin-release.ps1). Read-only: it only looks.
+  Finds the LaunchBox install folder (dot-sourced by install.ps1 and install-launchbox-plugin.ps1).
+  Read-only: it only looks.
 
 .DESCRIPTION
   A LaunchBox folder is one with Core\Unbroken.LaunchBox.Plugins.dll. Tried in order:

@@ -158,17 +158,18 @@ strips need nothing extra.
 [Releases page](https://github.com/QROACHATHOME/LED-Next/releases):
 - **`LED-Next-x.y.z-win-x64.zip`** (small, needs the
   [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0), x64), **or**
-  `LED-Next-x.y.z-win-x64-self-contained.zip` (bigger, needs nothing else);
-- for LaunchBox/BigBox, also **`LED-Next-LaunchBox-plugin-x.y.z.zip`**.
+  `LED-Next-x.y.z-win-x64-self-contained.zip` (bigger, needs nothing else).
+
+Both include the LaunchBox/BigBox plugin, for LaunchBox 13 and 14.
 
 Other front ends need nothing more to download: after installing, set them up in LED-Next's **Front ends** tab
 ([docs/FRONT_ENDS.md](docs/FRONT_ENDS.md)).
 
-Unzip the LED-Next zip, unzip the plugin zip into the same folder, and close LED-Next, LaunchBox and BigBox.
+Unzip the LED-Next zip, and close LED-Next, LaunchBox and BigBox.
 Then double-click **`Install LED-Next.cmd`**.
 
 **From the source code:** the same `Install LED-Next.cmd` in the repository builds LED-Next first (needs the
-.NET 8 SDK). It builds the plugin against your LaunchBox too (needs the .NET 10 SDK).
+.NET 8 SDK), and the LaunchBox plugin too.
 
 Either way, LED-Next is installed to `D:\LED-Next` (or `C:\LED-Next` with no D: drive). The installer also
 adds a Start menu shortcut and installs the LaunchBox/BigBox plugin, pointed at the installed exe. LaunchBox is
@@ -198,10 +199,10 @@ Options (pass them to the `.cmd` or to `tools\install.ps1`):
 ## Making a release
 1. Set `<Version>` in `Directory.Build.props`, commit, then tag and push: `git tag v0.2.0` and
    `git push origin main v0.2.0`. GitHub Actions (`.github/workflows/release.yml`) tests, runs
-   `build\Build-Release.ps1` and publishes both LED-Next zips.
-2. On a PC with LaunchBox, at that commit, run `tools\build-plugin-release.ps1`. It builds the plugin against
-   LaunchBox's own DLL. Then attach `dist\LED-Next-LaunchBox-plugin-x.y.z.zip` to the release (Edit release,
-   then drag the zip in). GitHub can't build the plugin, because LaunchBox's DLL isn't ours to upload.
+   `build\Build-Release.ps1` and publishes both LED-Next zips, each with the LaunchBox plugin inside.
+2. The plugin is built for .NET 8 against a stand-in for LaunchBox's plugin API (`tools\LaunchBoxPluginStubs`), so
+   one build loads in LaunchBox 13 (.NET 9) and 14 (.NET 10). On a PC with LaunchBox, `dotnet test` also runs
+   `LaunchBoxApiTests`, which checks the stand-in against the installed LaunchBox.
 
 ## Build and run (development)
 ```

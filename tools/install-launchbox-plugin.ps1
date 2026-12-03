@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds the LED-Next LaunchBox/BigBox plugin against LaunchBox's real plugin API and installs it.
+  Builds the LED-Next LaunchBox/BigBox plugin (for .NET 8, so it loads in LaunchBox 13 and 14) and installs it.
 
 .DESCRIPTION
   Writes ONLY to <LaunchBox>\Plugins\LED-Next\ (the plugin DLLs and LedNext.LaunchBox.json). Nothing
@@ -47,15 +47,15 @@ if (-not (Test-Path $LedNextExe)) { Write-Warning "LED-Next.exe not found at $Le
 if ($Prebuilt) {
     $out = $Prebuilt
 } else {
-    "Building the plugin against $LaunchBox\Core\Unbroken.LaunchBox.Plugins.dll ..."
+    "Building the plugin ..."
     $project = Join-Path $repo "src\LedNext.LaunchBox\LedNext.LaunchBox.csproj"
-    & dotnet build $project -c Release -nologo -v q "-p:LaunchBoxDir=$LaunchBox"
-    if ($LASTEXITCODE -ne 0) { throw "Build failed. If the errors are about LaunchBox types, the real plugin API differs from tools\LaunchBoxPluginStubs: fix the plugin (and the stand-in) to match." }
-    # Built against the real API the plugin targets net10.0-windows (LaunchBox's DLL needs System.Runtime 10).
-    $out = Join-Path $repo "src\LedNext.LaunchBox\bin\Release\net10.0-windows"
+    & dotnet build $project -c Release -nologo -v q
+    if ($LASTEXITCODE -ne 0) { throw "Build failed." }
+    $out = Join-Path $repo "src\LedNext.LaunchBox\bin\Release\net8.0-windows"
 }
+# Plugins up to 0.2.0 were built for .NET 10 (buildinfo "api=true"): they load only in LaunchBox 14 and later.
 $info = Get-Content (Join-Path $out "LedNext.LaunchBox.buildinfo") -ErrorAction SilentlyContinue
-if ($info -ne "api=true") { throw "The plugin in $out was built against the compile-only stand-in, not LaunchBox's API ($info). Not installing." }
+if ($info -eq "api=true") { Write-Warning "This plugin was built for .NET 10: LaunchBox 13 can't load it (LED-Next 0.2.1 and later build it for .NET 8)." }
 if (Test-Path (Join-Path $out "Unbroken.LaunchBox.Plugins.dll")) { throw "Unbroken.LaunchBox.Plugins.dll is in $out; it must come from LaunchBox. Not installing." }
 
 New-Item -ItemType Directory -Force $target | Out-Null

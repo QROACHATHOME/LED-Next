@@ -2,24 +2,22 @@
 
   <!--
     LaunchBox / BigBox plugin: reports game selected / launched / exited to the LED-Next app over a
-    named pipe. LaunchBox 14.1 runs on .NET 10.
+    named pipe.
 
-    Building:
-    - On the cabinet, it builds against LaunchBox's real Unbroken.LaunchBox.Plugins.dll
-      ($(LaunchBoxDir)\Core\…, default D:\LaunchBox; override with -p:LaunchBoxDir=…). That DLL references
-      System.Runtime 10.0, so a net8.0 project can't compile against it (CS1705): the plugin then targets
-      net10.0-windows and needs the .NET 10 SDK (installed on the cabinet, visit 5). The app stays .NET 8.
-    - Elsewhere it builds against tools\LaunchBoxPluginStubs, a compile-only stand-in, for net8.0-windows
-      (no .NET 10 SDK needed).
-    Neither copy of that DLL is ever output or committed (Private=false): LaunchBox provides its own.
+    Target: net8.0-windows, so one build loads in every LaunchBox that runs on .NET 8 or newer:
+    LaunchBox 13.x runs on .NET 9 (13.19 and later), 14.x on .NET 10. A plugin built for .NET 10 does not load
+    in LaunchBox 13 (reported on 13.22), so the plugin must not target a newer .NET than the oldest LaunchBox
+    it supports.
+
+    It is always built against tools\LaunchBoxPluginStubs, a compile-only stand-in for LaunchBox's
+    Unbroken.LaunchBox.Plugins.dll (the real DLL references the .NET LaunchBox runs on, so a net8.0 project
+    can't compile against it: CS1705). The stand-in's API is checked against an installed LaunchBox by
+    LaunchBoxApiTests (run where LaunchBox is installed). Neither copy of that DLL is ever output or committed
+    (Private=false): LaunchBox provides its own. GitHub builds the plugin into the release zips.
     Install with tools\install-launchbox-plugin.ps1 (copies to <LaunchBox>\Plugins\LED-Next only).
   -->
   <PropertyGroup>
-    <LaunchBoxDir Condition="'$(LaunchBoxDir)' == ''">D:\LaunchBox</LaunchBoxDir>
-    <LaunchBoxPluginsDll>$(LaunchBoxDir)\Core\Unbroken.LaunchBox.Plugins.dll</LaunchBoxPluginsDll>
-    <UsingRealLaunchBoxApi Condition="Exists('$(LaunchBoxPluginsDll)')">true</UsingRealLaunchBoxApi>
-    <TargetFramework Condition="'$(UsingRealLaunchBoxApi)' == 'true'">net10.0-windows</TargetFramework>
-    <TargetFramework Condition="'$(UsingRealLaunchBoxApi)' != 'true'">net8.0-windows</TargetFramework>
+    <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -27,29 +25,14 @@
     <AssemblyName>LedNext.LaunchBox</AssemblyName>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(UsingRealLaunchBoxApi)' == 'true'">
-    <Reference Include="Unbroken.LaunchBox.Plugins">
-      <HintPath>$(LaunchBoxPluginsDll)</HintPath>
-      <Private>false</Private>
-    </Reference>
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(UsingRealLaunchBoxApi)' != 'true'">
-    <ProjectReference Include="..\..\tools\LaunchBoxPluginStubs\LaunchBoxPluginStubs.csproj" Private="false" />
-  </ItemGroup>
-
   <ItemGroup>
+    <ProjectReference Include="..\..\tools\LaunchBoxPluginStubs\LaunchBoxPluginStubs.csproj" Private="false" />
     <ProjectReference Include="..\LedNext.FrontEnd\LedNext.FrontEnd.csproj" />
   </ItemGroup>
 
-  <Target Name="ReportLaunchBoxApi" BeforeTargets="Build">
-    <Message Importance="high" Condition="'$(UsingRealLaunchBoxApi)' == 'true'" Text="LedNext.LaunchBox: built against the real LaunchBox API at $(LaunchBoxPluginsDll)" />
-    <Message Importance="high" Condition="'$(UsingRealLaunchBoxApi)' != 'true'" Text="LedNext.LaunchBox: built against the compile-only stand-in (no LaunchBox at $(LaunchBoxDir)). Do not install this build." />
-  </Target>
-
-  <!-- Install script reads this to refuse a stand-in build. -->
+  <!-- The install script reads this: which .NET the plugin was built for. -->
   <Target Name="WriteBuildInfo" AfterTargets="Build">
-    <WriteLinesToFile File="$(OutDir)LedNext.LaunchBox.buildinfo" Lines="api=$([MSBuild]::ValueOrDefault('$(UsingRealLaunchBoxApi)', 'stand-in'))" Overwrite="true" />
+    <WriteLinesToFile File="$(OutDir)LedNext.LaunchBox.buildinfo" Lines="target=$(TargetFramework)" Overwrite="true" />
   </Target>
 
 </Project>

@@ -48,9 +48,10 @@ starting work. Never commit `PacDrive*.dll` (Ultimarc's file; git-ignored).
   run against real boards yet.
 - Nodify graph bindings (anchors, pending connections) — check after any Nodify upgrade.
 - The LaunchBox plugin: `tools/LaunchBoxPluginStubs` was checked against the real 14.1.0.5 DLL and
-  live lighting works in LaunchBox and BigBox (visit 5). LaunchBox runs on .NET 10, so against the real
-  DLL the plugin targets `net10.0-windows` (needs the .NET 10 SDK on the cabinet); with the stand-in it
-  stays `net8.0-windows`. Re-check the stand-in after a LaunchBox upgrade.
+  live lighting works in LaunchBox and BigBox (visit 5). The plugin is always built for `net8.0-windows`
+  against the stand-in, so it loads in LaunchBox 13 (.NET 9) and 14 (.NET 10); a .NET 10 build (0.2.0 and
+  earlier) did not load in LaunchBox 13.22. Never raise its target framework. `LaunchBoxApiTests` checks the
+  stand-in against an installed LaunchBox (skipped without one); run it after a LaunchBox upgrade.
 - The LEDBlinky control map (`ControlMapBuilder`) and MAME `cfg/default.cfg` reading: tested on the
   real LEDBlinky files and the cabinet's real `default.cfg` (`import-samples/mame/cfg/`), and matched
   LEDBlinky at the cabinet for 34 games (visit 2). Tests must pass `mameFolder` explicitly so they
