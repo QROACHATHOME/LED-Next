@@ -256,8 +256,19 @@
       VID_xxxx&PID_yyyy"). Guessed cause: their log wasn't seen
 - [x] Plugin: "started" is sent at `PluginInitialized` (once per process), so the start-up show plays with BigBox's
       start-up video instead of after it (`BigBoxStartupCompleted` comes after the video)
-- [ ] Cabinet: install; check that BigBox start, idle and a pad/joystick still behave; test with a start-up video
-- [ ] The user: confirm all three with the new build
+- [x] Cabinet: 0.2.2 installed; BigBox start, start-up show, idle ended by a button all fine
+- [x] The user (0.2.2): ServoStik works; the start-up show plays with the start-up video
+
+## User report 2 (2026-12-04) — after 0.2.2
+- [x] After the start-up show, with nothing selected yet (start-up video still playing), the idle show starts at
+      once instead of a dark panel for the idle wait (`IdleMonitor.Begin`); the first selection waits for input
+- [x] Shut-down "Fade out" / "Sweep off" fade what was shown; from a dark panel that was nothing (also the
+      Animations tab's Try with BigBox closed). Now they fade from white when the panel was dark
+- [ ] "Idle flashes once and doesn't keep playing": cause unknown; ask for the log line
+      "Show: Idle: … ended (input after …: <what>)" (0.2.2 names the input)
+- [ ] BigBox screensaver lighting the shown game's buttons: the plugin API has no screensaver event or game
+      (only `IsBigBoxInAttractMode`); BigBox.dll has ScreensaverViewModelBase / ShowGameFromScreensaver: would
+      need reflection into BigBox internals. LEDBlinky didn't manage it for the user either
 
 ## Ultimate I/O (2026-11-14) — needs online testers
 - [x] I-PAC Ultimate I/O support from Ultimarc's documentation (`BoardModels`, `UltimarcLedBoard`, Boards tab add /

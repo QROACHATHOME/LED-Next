@@ -485,27 +485,29 @@ internal sealed class FlashIntro(TimeSpan duration) : TimedShow
 
 // ---- shut-down shows -----------------------------------------------------------------------------------
 
-/// <summary>What was shown, fading to black.</summary>
+/// <summary>What was shown (white if the panel was dark), fading to black.</summary>
 internal sealed class FadeOut(TimeSpan duration, ILightSource? previous) : TimedShow
 {
+    private bool? _dark;
     public override string Name => "Shut-down: Fade out";
     public override void Render(RenderContext ctx)
     {
         double p = Elapsed(ctx) / duration.TotalSeconds;
-        var colors = ShowParts.Draw(previous, ctx);
+        var colors = ShowParts.DrawLit(previous, ctx, ref _dark);
         double f = 1 - ShowMath.Smooth(p);
         foreach (var (id, c) in colors) ctx.Set(id, c.Scale(f));
     }
 }
 
-/// <summary>What was shown, switching off from right to left.</summary>
+/// <summary>What was shown (white if the panel was dark), switching off from right to left.</summary>
 internal sealed class SweepOff(TimeSpan duration, ILightSource? previous) : TimedShow
 {
+    private bool? _dark;
     public override string Name => "Shut-down: Sweep off";
     public override void Render(RenderContext ctx)
     {
         double p = Elapsed(ctx) / (duration.TotalSeconds * 0.85);
-        var colors = ShowParts.Draw(previous, ctx);
+        var colors = ShowParts.DrawLit(previous, ctx, ref _dark);
         foreach (var b in ctx.Panel.Buttons)
             ctx.Set(b.Id, b.NormX >= 1.05 - p * 1.1 ? Rgb.Black : colors.TryGetValue(b.Id, out var c) ? c : Rgb.Black);
     }
@@ -551,5 +553,19 @@ internal static class ShowParts
             return new();
         }
         return new Dictionary<string, Rgb>(tmp.Colors);
+    }
+
+    /// <summary>
+    /// <see cref="Draw"/> for a shut-down show that ends what was shown: if the panel was dark at its first frame
+    /// (nothing selected yet, all off), every button is white instead, so the show is still seen.
+    /// <paramref name="dark"/> keeps that first decision.
+    /// </summary>
+    public static Dictionary<string, Rgb> DrawLit(ILightSource? source, RenderContext ctx, ref bool? dark)
+    {
+        var colors = dark == true ? new() : Draw(source, ctx);
+        dark ??= colors.Values.All(c => c == Rgb.Black);
+        if (dark == true)
+            foreach (var b in ctx.Panel.Buttons) colors[b.Id] = Rgb.White;
+        return colors;
     }
 }

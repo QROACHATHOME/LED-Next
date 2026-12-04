@@ -156,9 +156,20 @@ public sealed class ShowController : IDisposable
     private void Finish(string why)
     {
         if (Active == ShowKind.None) return;
+        var kind = Active;
         var resume = _resume ?? new AllOff();
         var name = _show?.Name;
         Cleanup();
+        // The front end's start-up video still plays and nothing is selected yet: the idle show at once, instead of
+        // a dark panel until the idle wait is over (LEDBlinky does the same). The first selection waits for input.
+        if (kind == ShowKind.Startup && resume is AllOff && IdleBlockedBy() is null)
+        {
+            AppLog.Info($"Show: {name} ended ({why}); nothing is selected yet, so the idle show plays.");
+            var (at, _) = LastInput(Clock.Elapsed);
+            _monitor.Begin(at);
+            StartIdle("after the start-up show, nothing selected yet", resume);
+            return;
+        }
         AppLog.Info($"Show: {name} ended ({why}); showing {resume.Name}.");
         Set(resume);
         Changed?.Invoke();
@@ -237,13 +248,7 @@ public sealed class ShowController : IDisposable
         try
         {
             var now = Clock.Elapsed;
-            var lastInput = _activityAt;
-            var inputWhat = _activityWhat;
-            if (LastInputTick() is { } tick && _windowsInput.LastInput(now, tick, unchecked((uint)Environment.TickCount)) is var windows && windows > lastInput)
-            {
-                lastInput = windows;
-                inputWhat = "keyboard, mouse or trackball";
-            }
+            var (lastInput, inputWhat) = LastInput(now);
             var blocked = IdleBlockedBy();
             // A game just ended: wait the full time again (a game played only with a gamepad leaves no Windows input).
             if (_lastBlock == GamePlaying && blocked != GamePlaying)
@@ -259,7 +264,7 @@ public sealed class ShowController : IDisposable
             switch (_monitor.Tick(now, lastInput, Idle.After, blocked))
             {
                 case IdleChange.Start:
-                    StartIdle(now - lastInput);
+                    StartIdle($"no input for {Minutes(now - lastInput)}", ResumeTarget());
                     break;
                 case IdleChange.Stop:
                     if (Active == ShowKind.Idle) Finish(blocked is null ? $"input after {Minutes(now - _idleSince)}: {inputWhat}" : blocked);
@@ -272,13 +277,20 @@ public sealed class ShowController : IDisposable
         }
     }
 
-    private void StartIdle(TimeSpan quietFor)
+    /// <summary>The time of the last input (Windows keyboard / mouse, or a joystick seen while a show ran) and what it was.</summary>
+    private (TimeSpan At, string What) LastInput(TimeSpan now)
     {
-        var resume = ResumeTarget();
+        if (LastInputTick() is { } tick && _windowsInput.LastInput(now, tick, unchecked((uint)Environment.TickCount)) is var windows && windows > _activityAt)
+            return (windows, "keyboard, mouse or trackball");
+        return (_activityAt, _activityWhat);
+    }
+
+    private void StartIdle(string why, ILightSource resume)
+    {
         if (Active != ShowKind.None) Cleanup();
         var show = MakeIdleShow();
         _idleSince = Clock.Elapsed;
-        Begin(ShowKind.Idle, show, null, resume, $"no input for {Minutes(quietFor)}" + (show.ReactsToAudio ? ", following the sound" : ""));
+        Begin(ShowKind.Idle, show, null, resume, why + (show.ReactsToAudio ? ", following the sound" : ""));
         RawInputWatcher.Shared.Begin(IdleOwner); // joysticks and gamepads also end it
         _rawInput = true;
     }

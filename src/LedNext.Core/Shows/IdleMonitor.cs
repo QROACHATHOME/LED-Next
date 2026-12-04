@@ -35,6 +35,13 @@ public sealed class IdleMonitor
         return IdleChange.Start;
     }
 
+    /// <summary>The idle show was started without the wait (after the start-up show): any input newer than <paramref name="lastInput"/> stops it.</summary>
+    public void Begin(TimeSpan lastInput)
+    {
+        IsIdle = true;
+        _inputWhenStarted = lastInput;
+    }
+
     /// <summary>Forget the idle state (the show was replaced by something else).</summary>
     public void Reset() => IsIdle = false;
 }

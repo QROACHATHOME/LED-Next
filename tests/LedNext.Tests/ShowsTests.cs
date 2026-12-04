@@ -89,6 +89,16 @@ public class ShowsTests
         Assert.All(last.Values, c => Assert.Equal(Rgb.Black, c));
     }
 
+    [Theory]
+    [InlineData("Fade out")]
+    [InlineData("Sweep off")]
+    public void AShutdownFromADarkPanelStartsWhite(string name)
+    {
+        var show = LightShows.Shutdown(name, TimeSpan.FromSeconds(2), new AllOff())!;
+        Assert.All(Render(show, 10).Values, c => Assert.Equal(Rgb.White, c));
+        Assert.All(Render(show, 12).Values, c => Assert.Equal(Rgb.Black, c));
+    }
+
     [Fact]
     public void SweepOffSwitchesTheRightSideOffFirst()
     {
@@ -261,6 +271,16 @@ public class IdleMonitorTests
         Assert.Equal(IdleChange.None, m.Tick(M(30), M(0), After, "a game is playing"));
         Assert.Equal(IdleChange.Start, m.Tick(M(31), M(0), After, null));
         Assert.Equal(IdleChange.Stop, m.Tick(M(32), M(0), After, "a game is playing"));
+    }
+
+    [Fact]
+    public void BeginStartsAtOnceAndStopsOnNewerInput()
+    {
+        var m = new IdleMonitor();
+        m.Begin(M(0.5));                                                   // after the start-up show, 1 min in
+        Assert.True(m.IsIdle);
+        Assert.Equal(IdleChange.None, m.Tick(M(1.5), M(0.5), After, null)); // no new input: keeps playing
+        Assert.Equal(IdleChange.Stop, m.Tick(M(2), M(1.9), After, null));
     }
 
     [Fact]
