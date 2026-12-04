@@ -5,7 +5,8 @@ namespace LedNext.Core.Joysticks;
 
 /// <summary>
 /// Ultimarc ServoStik: a joystick whose restrictor a servo turns between 4-way and 8-way. Added in config version 16,
-/// off by default. LED-Next switches it when a front end launches a game (the game's ways from MAME's machine list)
+/// off by default. LED-Next switches it when a front end launches a game (the game's ways from LEDBlinkyControls.xml,
+/// else MAME's machine list)
 /// and sets <see cref="FrontEndWays"/> when the game exits or the front end starts or closes. Nothing moves while
 /// browsing.
 /// </summary>
@@ -68,14 +69,18 @@ public sealed class JoystickWaysTable
     private static readonly StringComparer Cmp = StringComparer.OrdinalIgnoreCase;
     private static readonly HashSet<string> JoystickTypes = new(Cmp) { "joy", "doublejoy", "triplejoy" };
     private readonly Dictionary<string, int> _ways;
+    private readonly Dictionary<string, string> _parents;
 
-    private JoystickWaysTable(Dictionary<string, int> ways) => _ways = ways;
+    private JoystickWaysTable(Dictionary<string, int> ways, Dictionary<string, string> parents) => (_ways, _parents) = (ways, parents);
 
-    public static JoystickWaysTable Empty { get; } = new(new Dictionary<string, int>(Cmp));
+    public static JoystickWaysTable Empty { get; } = new(new Dictionary<string, int>(Cmp), new Dictionary<string, string>(Cmp));
 
     public int Count => _ways.Count;
 
     public int? Get(string? rom) => rom is not null && _ways.TryGetValue(rom, out var w) ? w : null;
+
+    /// <summary>The rom a clone is a clone of, or null.</summary>
+    public string? Parent(string? rom) => rom is not null && _parents.TryGetValue(rom, out var p) ? p : null;
 
     public static JoystickWaysTable Load(string path)
     {
@@ -108,7 +113,98 @@ public sealed class JoystickWaysTable
         var all = new Dictionary<string, int>(own, Cmp);
         foreach (var (clone, parent) in parents)
             if (!all.ContainsKey(clone) && own.TryGetValue(parent, out var w)) all[clone] = w;
-        return new JoystickWaysTable(all);
+        return new JoystickWaysTable(all, parents);
+    }
+}
+
+/// <summary>
+/// The joystick type LEDBlinkyControls.xml gives a game (its <c>CONTROL_JOY4WAY</c>, <c>CONTROL_JOY8WAY</c>…
+/// entries), per emulator section: the cabinet owner's own choice, so it wins over MAME's list. 4-way, 2-way and
+/// diagonal sticks → 4; 8-way → 8; a game with both → 8. Games without a joystick entry, and DEFAULT groups, are
+/// not listed.
+/// </summary>
+public sealed class ControlsJoystickWays
+{
+    public const string FileName = "LEDBlinkyControls.xml";
+    private const string Mame = "MAME";
+    private static readonly StringComparer Cmp = StringComparer.OrdinalIgnoreCase;
+    private readonly Dictionary<(string Platform, string Game), int> _ways;
+
+    private ControlsJoystickWays(Dictionary<(string, string), int> ways) => _ways = ways;
+
+    public static ControlsJoystickWays Empty { get; } = new(new Dictionary<(string, string), int>(KeyComparer.Instance));
+
+    public int Count => _ways.Count;
+
+    /// <param name="platform">LED-Next's platform key: MAME, or the LEDBlinky emulator name (Sega_Naomi…).</param>
+    public int? Get(string? platform, string? game) =>
+        platform is not null && game is not null && _ways.TryGetValue((platform, game), out var w) ? w : null;
+
+    /// <summary>The ways of one control entry: CONTROL_JOY4WAY → 4, CONTROL_DOUBLEJOY8WAY → 8, CONTROL_TRACKBALL → null.</summary>
+    public static int? WaysOf(string? control)
+    {
+        if (control is null) return null;
+        var s = control.Trim().ToUpperInvariant();
+        if (!s.StartsWith("CONTROL_", StringComparison.Ordinal) || !s.Contains("JOY", StringComparison.Ordinal)) return null;
+        if (s.EndsWith("8WAY", StringComparison.Ordinal)) return 8;
+        if (s.EndsWith("4WAY", StringComparison.Ordinal) || s.EndsWith("2WAY", StringComparison.Ordinal) || s.EndsWith("JOYDIAG", StringComparison.Ordinal)) return 4;
+        return null;
+    }
+
+    public static ControlsJoystickWays Load(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Load(stream);
+    }
+
+    public static ControlsJoystickWays Load(Stream stream)
+    {
+        var ways = new Dictionary<(string, string), int>(KeyComparer.Instance);
+        var root = XDocument.Load(stream).Root;
+        if (root is null) return new(ways);
+        // A controlGroup pasted after an emulator's closing tag (seen in a user's file: 84 games after MAME's section)
+        // counts as that emulator's.
+        string previous = Mame;
+        foreach (var e in root.Elements())
+        {
+            if (e.Name == "controlGroup") { Add(previous, e); continue; }
+            if (e.Name != "emulator") continue;
+            var key = ((string?)e.Attribute("emuname"))?.Trim();
+            if (string.IsNullOrEmpty(key)) continue;
+            previous = Cmp.Equals(key, Mame) ? Mame : key;
+            foreach (var group in e.Elements("controlGroup")) Add(previous, group);
+        }
+        return new(ways);
+
+        void Add(string platform, XElement group)
+        {
+            var game = ((string?)group.Attribute("groupName"))?.Trim();
+            if (string.IsNullOrEmpty(game) || game == "DEFAULT") return;
+            int? found = null;
+            foreach (var c in group.Elements("player").Elements("control"))
+                if (WaysOf((string?)c.Attribute("name")) is { } w) found = Math.Max(found ?? 0, w);
+            if (found is { } f) ways[(platform, game)] = f;
+        }
+    }
+
+    /// <summary>controlGroup entries outside any emulator section (LEDBlinkyControls.xml's root), with the section before them.</summary>
+    public static (int Count, string After) StrayGroups(XElement root)
+    {
+        int count = 0;
+        string after = "", first = "";
+        foreach (var e in root.Elements())
+        {
+            if (e.Name == "emulator") after = ((string?)e.Attribute("emuname"))?.Trim() ?? "";
+            else if (e.Name == "controlGroup" && count++ == 0) first = after;
+        }
+        return (count, first);
+    }
+
+    private sealed class KeyComparer : IEqualityComparer<(string, string)>
+    {
+        public static KeyComparer Instance { get; } = new();
+        public bool Equals((string, string) a, (string, string) b) => Cmp.Equals(a.Item1, b.Item1) && Cmp.Equals(a.Item2, b.Item2);
+        public int GetHashCode((string, string) k) => HashCode.Combine(Cmp.GetHashCode(k.Item1), Cmp.GetHashCode(k.Item2));
     }
 }
 
@@ -116,7 +212,8 @@ public sealed class JoystickWaysTable
 /// When to switch the ServoStik (pure logic, unit-tested; the App sends the result to the engine). Remembers the
 /// last setting sent, so the servo only moves when the ways change.
 /// </summary>
-public sealed class ServoStikSwitcher(Func<ServoStikSettings> settings, Func<string, string, int?> gameWays)
+/// <param name="gameWays">(platform, game) → its ways and where they come from ("LEDBlinkyControls.xml"), or null.</param>
+public sealed class ServoStikSwitcher(Func<ServoStikSettings> settings, Func<string, string, (int Ways, string From)?> gameWays)
 {
     /// <summary>The ways sent last, or null when unknown (at start, after a rescan).</summary>
     public int? Current { get; private set; }
@@ -126,7 +223,7 @@ public sealed class ServoStikSwitcher(Func<ServoStikSettings> settings, Func<str
     {
         var s = settings();
         if (!s.Enabled) return (null, "off");
-        if (gameWays(platform, game) is { } w) return Change(w, $"{game} is {w}-way in MAME's list");
+        if (gameWays(platform, game) is { } w) return Change(w.Ways, $"{game} is {w.Ways}-way in {w.From}");
         return Change(s.OtherGamesWays is 4 ? 4 : 8, $"no joystick ways for {platform}/{game}; the setting for other games");
     }
 

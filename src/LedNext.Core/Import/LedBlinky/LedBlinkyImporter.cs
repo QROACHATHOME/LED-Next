@@ -192,6 +192,10 @@ public static class LedBlinkyImporter
     {
         var lib = ctx.Result.Library;
         var root = XDocument.Load(path).Root ?? throw new InvalidDataException($"{path} is empty.");
+        if (Joysticks.ControlsJoystickWays.StrayGroups(root) is { Count: > 0 } stray)
+            ctx.Result.Warnings.Add($"{stray.Count} game entries (controlGroup) in {ControlsXml} are outside any emulator section" +
+                (stray.After.Length > 0 ? $" (after the {stray.After} section's closing tag)" : "") +
+                "; their lights are not imported. Move them inside the section to use them. (The ServoStik still reads their joystick type.)");
 
         foreach (var c in root.Elements("controlDefaults").Where(d => (string?)d.Attribute("groupName") == Mame).Elements("control"))
         {

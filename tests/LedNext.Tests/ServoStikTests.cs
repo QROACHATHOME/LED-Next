@@ -64,7 +64,93 @@ public class ServoStikTests
         public ServoStikSettings Settings { get; } = new() { Enabled = true };
         public ServoStikSwitcher Switcher { get; }
         public Rig() => Switcher = new ServoStikSwitcher(() => Settings, (platform, game) =>
-            platform == "MAME" ? Table().Get(game) : null);
+            platform == "MAME" && Table().Get(game) is { } w ? (w, "MAME's list") : null);
+    }
+
+    [Theory]
+    [InlineData("CONTROL_JOY4WAY", 4)]
+    [InlineData("CONTROL_JOY8WAY", 8)]
+    [InlineData("CONTROL_JOY2WAY", 4)]
+    [InlineData("CONTROL_VJOY2WAY", 4)]
+    [InlineData("CONTROL_JOYDIAG", 4)]
+    [InlineData("CONTROL_DOUBLEJOY8WAY", 8)]
+    [InlineData("control_doublejoy4way", 4)]
+    [InlineData("CONTROL_TRACKBALL", null)]
+    [InlineData("CONTROL_STICK", null)]
+    [InlineData("P1_JOYSTICK_UP", null)]
+    public void ReadsLedBlinkysJoystickTypes(string control, int? expected) =>
+        Assert.Equal(expected, ControlsJoystickWays.WaysOf(control));
+
+    private const string ControlsXml = """
+        <?xml version="1.0"?>
+        <dat>
+          <emulator emuname="MAME">
+            <controlGroup groupName="DEFAULT"><player number="0"><control name="CONTROL_JOY4WAY"/></player></controlGroup>
+            <controlGroup groupName="kungfum"><player number="0"><control name="CONTROL_JOY4WAY" voice="4-Way Joystick" primaryControl="1"/></player>
+              <player number="1"><control name="P1_JOYSTICK_UP" color="Red"/></player></controlGroup>
+            <controlGroup groupName="robotron"><player number="0"><control name="CONTROL_JOY4WAY"/><control name="CONTROL_DOUBLEJOY8WAY"/></player></controlGroup>
+            <controlGroup groupName="centiped"><player number="0"><control name="CONTROL_TRACKBALL"/></player></controlGroup>
+          </emulator>
+          <emulator emuname="Sega_Naomi">
+            <controlGroup groupName="mvsc2"><player number="0"><control name="CONTROL_JOY8WAY"/></player></controlGroup>
+          </emulator>
+        </dat>
+        """;
+
+    [Fact]
+    public void ReadsJoystickTypesPerEmulatorFromLedBlinkyControls()
+    {
+        var c = ControlsJoystickWays.Load(new MemoryStream(Encoding.UTF8.GetBytes(ControlsXml)));
+        Assert.Equal(4, c.Get("MAME", "KUNGFUM"));
+        Assert.Equal(8, c.Get("mame", "robotron"));     // 8-way wins
+        Assert.Null(c.Get("MAME", "centiped"));         // no joystick
+        Assert.Null(c.Get("MAME", "DEFAULT"));
+        Assert.Equal(8, c.Get("Sega_Naomi", "mvsc2"));
+        Assert.Null(c.Get("MAME", "mvsc2"));
+        Assert.Equal(3, c.Count);
+    }
+
+    [LedBlinkySamplesFact]
+    public void ReadsTheSampleLedBlinkyControls()
+    {
+        var c = ControlsJoystickWays.Load(Path.Combine(LedBlinkySamplesFactAttribute.Folder, "LEDBlinkyControls.xml"));
+        Assert.True(c.Count > 100, $"only {c.Count} games");
+        Assert.Equal(4, c.Get("MAME", "guzzler"));
+        Assert.Equal(4, c.Get("AAE", "barrier"));
+    }
+
+    [Fact]
+    public void GamesPastedAfterASectionCountAsItsGames()
+    {
+        const string xml = """
+            <dat>
+              <emulator emuname="MAME"><controlGroup groupName="pacman"><player number="0"><control name="CONTROL_JOY4WAY"/></player></controlGroup></emulator>
+              <controlGroup groupName="kungfum"><player number="0"><control name="CONTROL_JOY4WAY"/></player></controlGroup>
+              <controlGroup groupName="tetris"><player number="0"><control name="CONTROL_JOY4WAY"/></player></controlGroup>
+              <emulator emuname="Sega_Naomi"/>
+            </dat>
+            """;
+        var c = ControlsJoystickWays.Load(new MemoryStream(Encoding.UTF8.GetBytes(xml)));
+        Assert.Equal(4, c.Get("MAME", "kungfum"));
+        Assert.Equal(4, c.Get("MAME", "tetris"));
+        Assert.Equal((2, "MAME"), ControlsJoystickWays.StrayGroups(System.Xml.Linq.XElement.Parse(xml)));
+    }
+
+    [Fact]
+    public void SaysWhereTheWaysCameFrom()
+    {
+        var s = new ServoStikSettings { Enabled = true };
+        var switcher = new ServoStikSwitcher(() => s, (_, _) => (4, "LEDBlinkyControls.xml"));
+        var (ways, why) = switcher.GameLaunched("MAME", "kungfum");
+        Assert.Equal(4, ways);
+        Assert.Equal("kungfum is 4-way in LEDBlinkyControls.xml", why);
+    }
+
+    [Fact]
+    public void KnowsAClonesParent()
+    {
+        Assert.Equal("pacman", Table().Parent("puckman"));
+        Assert.Null(Table().Parent("pacman"));
     }
 
     [Fact]

@@ -14,11 +14,13 @@ public sealed class LedNextSystemEvents : ISystemEventsPlugin
             switch (eventType)
             {
                 case "PluginInitialized":
-                    PluginHost.EnsureStarted(); // connects (or starts LED-Next) early
+                    // Connects (or starts LED-Next) and plays the start-up show now, with BigBox's start-up video:
+                    // *StartupCompleted only comes once the video has ended.
+                    PluginHost.SendStartedOnce();
                     break;
                 case "LaunchBoxStartupCompleted":
                 case "BigBoxStartupCompleted":
-                    PluginHost.Send(FrontEndEvents.Started);
+                    PluginHost.SendStartedOnce(); // in case PluginInitialized never came
                     PluginHost.StartSelectionWatcher();
                     break;
                 case "SelectionChanged": // in LaunchBox 14.1's SystemEventTypes; not in the plugin docs

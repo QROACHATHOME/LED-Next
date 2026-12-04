@@ -6,8 +6,8 @@ namespace LedNext.App;
 
 /// <summary>
 /// Switches the ServoStik(s) between 4-way and 8-way: the launched game's ways when a front end launches a game,
-/// the front-end setting when no game runs. The ways come from LEDBlinky's MAME machine list (read once, in the
-/// background). The switch itself runs off the UI thread, in order, through <see cref="Core.Lighting.LedEngine.SetJoystickWays"/>.
+/// the front-end setting when no game runs. The ways come from LEDBlinkyControls.xml, else LEDBlinky's MAME machine
+/// list (read in the background, and again when either file changes). The switch itself runs off the UI thread, in order, through <see cref="Core.Lighting.LedEngine.SetJoystickWays"/>.
 /// </summary>
 public sealed class ServoStikController
 {
@@ -18,7 +18,8 @@ public sealed class ServoStikController
     private readonly object _gate = new();
     private Task _queue = Task.CompletedTask;
     private volatile JoystickWaysTable _table = JoystickWaysTable.Empty;
-    private string? _loadedFrom;
+    private volatile ControlsJoystickWays _controls = ControlsJoystickWays.Empty;
+    private string? _loadedStamp;
     private bool _loading;
 
     public ServoStikController(AppSession session)
@@ -33,43 +34,87 @@ public sealed class ServoStikController
     /// <summary>Raised (on a worker thread) when the ways table has loaded.</summary>
     public event Action? TableLoaded;
 
-    /// <summary>MAME games with known joystick ways.</summary>
+    /// <summary>MAME games with known joystick ways (MAME's list).</summary>
     public int KnownGames => _table.Count;
+
+    /// <summary>Games whose joystick type LEDBlinkyControls.xml gives.</summary>
+    public int ControlsGames => _controls.Count;
 
     public int ServoStiksFound => _session.Engine.JoystickRestrictorCount;
 
-    /// <summary>Reads the ways from the LEDBlinky folder's MAME list, in the background, unless already read from there.</summary>
+    /// <summary>
+    /// Reads the ways from the LEDBlinky folder (LEDBlinkyControls.xml and the MAME list), in the background, unless
+    /// already read and neither file changed since.
+    /// </summary>
     public void LoadTable()
     {
         var folder = _session.Config.Games.LedBlinkyFolder;
-        var path = string.IsNullOrWhiteSpace(folder) ? null : Path.Combine(folder, MameList);
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            lock (_gate) if (_loadedStamp == "") return; else _loadedStamp = "";
+            AppLog.Warn("ServoStik: no LEDBlinky folder imported yet; every game gets the setting for other games.");
+            return;
+        }
+        var mamePath = Path.Combine(folder, MameList);
+        var controlsPath = Path.Combine(folder, ControlsJoystickWays.FileName);
+        var stamp = $"{Stamp(mamePath)}|{Stamp(controlsPath)}";
         lock (_gate)
         {
-            if (_loading || (path is not null && path == _loadedFrom)) return;
-            if (path is null || !File.Exists(path))
-            {
-                AppLog.Warn($"ServoStik: {MameList} not found{(path is null ? " (no LEDBlinky folder imported yet)" : $" at {path}")}; every game gets the setting for other games.");
-                return;
-            }
+            if (_loading || stamp == _loadedStamp) return;
             _loading = true;
         }
         Task.Run(() =>
         {
             try
             {
-                var table = JoystickWaysTable.Load(path);
-                _table = table;
-                lock (_gate) _loadedFrom = path;
-                AppLog.Info($"ServoStik: joystick ways of {table.Count:N0} MAME games read from {path}.");
+                if (File.Exists(controlsPath))
+                {
+                    try
+                    {
+                        _controls = ControlsJoystickWays.Load(controlsPath);
+                        AppLog.Info($"ServoStik: joystick types of {_controls.Count:N0} games read from {controlsPath}.");
+                    }
+                    catch (Exception ex) { AppLog.Error($"ServoStik: could not read {controlsPath}", ex); }
+                }
+                else
+                {
+                    _controls = ControlsJoystickWays.Empty;
+                    AppLog.Warn($"ServoStik: {controlsPath} not found.");
+                }
+                if (File.Exists(mamePath))
+                {
+                    try
+                    {
+                        _table = JoystickWaysTable.Load(mamePath);
+                        AppLog.Info($"ServoStik: joystick ways of {_table.Count:N0} MAME games read from {mamePath}.");
+                    }
+                    catch (Exception ex) { AppLog.Error($"ServoStik: could not read {mamePath}", ex); }
+                }
+                else
+                {
+                    _table = JoystickWaysTable.Empty;
+                    AppLog.Warn($"ServoStik: {mamePath} not found; MAME games LEDBlinkyControls.xml doesn't describe get the setting for other games.");
+                }
+                lock (_gate) _loadedStamp = stamp;
             }
-            catch (Exception ex) { AppLog.Error($"ServoStik: could not read {path}", ex); }
             finally { lock (_gate) _loading = false; }
             TableLoaded?.Invoke();
         });
     }
 
+    private static string Stamp(string path)
+    {
+        try { return File.Exists(path) ? $"{path}@{File.GetLastWriteTimeUtc(path).Ticks}" : $"{path}@none"; }
+        catch (IOException) { return $"{path}@?"; }
+        catch (UnauthorizedAccessException) { return $"{path}@?"; }
+    }
+
     /// <summary>A front end launched a game (resolved to LED-Next's platform and game).</summary>
-    public void GameLaunched(string platform, string game) => Send(_switcher.GameLaunched(platform, game));
+    public void GameLaunched(string platform, string game)
+    {
+        if (Settings.Enabled) LoadTable(); // picks up an edited LEDBlinkyControls.xml (read in the background: from the next launch)
+        Send(_switcher.GameLaunched(platform, game));
+    }
 
     /// <summary>No game runs (exit, front end started or closed).</summary>
     public void FrontEnd(string why) => Send(_switcher.FrontEnd(why));
@@ -89,15 +134,30 @@ public sealed class ServoStikController
     private HashSet<string>? _mamePlatforms;
 
     /// <summary>
-    /// The ways MAME's list gives the game, on a platform whose games are MAME roms (MAME, Naomi, Model 2, an arcade
-    /// platform of MAME roms such as "Adult Games"). Not on others: a TeknoParrot game may share a MAME rom's name.
+    /// The game's ways: first LEDBlinkyControls.xml's joystick type for it (the owner's own choice), then, on a
+    /// platform whose games are MAME roms (MAME, Naomi, Model 2, an arcade platform of MAME roms such as "Adult
+    /// Games"), LEDBlinkyControls.xml's MAME entry for the rom or its parent, then MAME's list. MAME's data is not
+    /// used on other platforms: a TeknoParrot game may share a MAME rom's name.
     /// </summary>
-    private int? WaysOf(string platform, string game)
+    private (int Ways, string From)? WaysOf(string platform, string game)
     {
-        if (string.Equals(platform, "MAME", StringComparison.OrdinalIgnoreCase)) return _table.Get(game);
-        try { _mamePlatforms ??= _session.Games?.MameRomPlatforms() ?? new(); }
-        catch (Exception ex) { AppLog.Error("ServoStik: could not list the MAME platforms", ex); _mamePlatforms = new(); }
-        return _mamePlatforms.Contains(platform) ? _table.Get(game) : null;
+        const string Controls = "LEDBlinkyControls.xml";
+        var controls = _controls;
+        var table = _table;
+        if (controls.Get(platform, game) is { } own) return (own, Controls);
+        bool mameRoms = string.Equals(platform, "MAME", StringComparison.OrdinalIgnoreCase);
+        if (!mameRoms)
+        {
+            try { _mamePlatforms ??= _session.Games?.MameRomPlatforms() ?? new(); }
+            catch (Exception ex) { AppLog.Error("ServoStik: could not list the MAME platforms", ex); _mamePlatforms = new(); }
+            mameRoms = _mamePlatforms.Contains(platform);
+        }
+        if (!mameRoms) return null;
+        if (controls.Get("MAME", game) is { } mame) return (mame, Controls);
+        var parent = table.Parent(game);
+        if (controls.Get("MAME", parent) is { } p) return (p, $"{Controls} (as its parent {parent})");
+        if (table.Get(game) is { } listed) return (listed, "MAME's list");
+        return null;
     }
 
     private void Send((int? Ways, string Why) step)

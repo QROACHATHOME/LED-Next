@@ -82,9 +82,9 @@ public sealed partial class BoardsViewModel : ObservableObject
             var found = _session.Config.Hardware.Mode != HardwareMode.Hardware
                 ? "Simulator: nothing is switched; the log shows what would be"
                 : servo.ServoStiksFound > 0 ? "ServoStik found" : "No ServoStik found (plug it in, then rescan the boards)";
-            var ways = !ServoStikEnabled ? "" : servo.KnownGames > 0
-                ? $" · joystick ways of {servo.KnownGames:N0} MAME games"
-                : " · no MAME joystick ways read yet (needs a LEDBlinky import)";
+            var ways = !ServoStikEnabled ? "" : servo.KnownGames > 0 || servo.ControlsGames > 0
+                ? $" · joystick ways of {servo.ControlsGames:N0} games from LEDBlinkyControls.xml, {servo.KnownGames:N0} MAME games from MAME's list"
+                : " · no joystick ways read yet (needs a LEDBlinky import)";
             return found + ways;
         }
     }

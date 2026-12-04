@@ -244,6 +244,21 @@
 - [ ] A report from someone with a ServoStik (docs/TESTING_NEW_BOARDS.md, "ServoStik")
 - [ ] Maybe later: a per-game override in the Games tab; games started without a front end (MAME by hand)
 
+## User report (2026-12-03): ServoStik per-game, idle stopping, start-up show timing — not yet installed
+- [x] ServoStik: LEDBlinkyControls.xml's joystick type per game (`CONTROL_JOY4WAY`, `JOY2WAY`, `JOYDIAG` → 4;
+      `JOY8WAY` → 8) wins over MAME's list (`ControlsJoystickWays`); then MAME's entry for the rom or its parent,
+      then MAME's list. Reloaded when either file changes. The user's file had 84 4-way games pasted after MAME's
+      `</emulator>` (root-level controlGroups): read as MAME's; the import now warns about them (lights unchanged).
+      MAME's list says 8-way for some of their 4-way games (kungfum, tetris), which is what LED-Next set before
+- [x] Idle: joysticks / gamepads now count as used only on a button or hat change or an axis moved > 1/4 of its
+      range from rest (`JoystickActivity`, HID parsing in `HidDevice`); before, any changed report (analog drift)
+      ended the idle show seconds after it started. The log now says what ended it ("input after 5 s: joystick
+      VID_xxxx&PID_yyyy"). Guessed cause: their log wasn't seen
+- [x] Plugin: "started" is sent at `PluginInitialized` (once per process), so the start-up show plays with BigBox's
+      start-up video instead of after it (`BigBoxStartupCompleted` comes after the video)
+- [ ] Cabinet: install; check that BigBox start, idle and a pad/joystick still behave; test with a start-up video
+- [ ] The user: confirm all three with the new build
+
 ## Ultimate I/O (2026-11-14) — needs online testers
 - [x] I-PAC Ultimate I/O support from Ultimarc's documentation (`BoardModels`, `UltimarcLedBoard`, Boards tab add /
       remove, LEDBlinky "ULTIMATE" controllers). 96 pins; batch write only for big changes. Simulator-checked (add,

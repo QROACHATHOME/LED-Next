@@ -36,6 +36,7 @@ public sealed class ShowController : IDisposable
     private ILightSource? _show, _resume;
     private bool _setting, _frontEndOpen, _rawInput, _audio;
     private TimeSpan _activityAt = TimeSpan.Zero, _idleSince;
+    private string _activityWhat = "";
     private string? _lastBlock = "";
 
     public ShowController(AppSession session, MainViewModel main, Lamps.LampController lamps, Dispatcher dispatcher)
@@ -213,7 +214,9 @@ public sealed class ShowController : IDisposable
 
     private void OnRawInput(string what)
     {
-        if (Active == ShowKind.Idle) _activityAt = Clock.Elapsed;
+        if (Active != ShowKind.Idle) return;
+        _activityAt = Clock.Elapsed;
+        _activityWhat = what;
     }
 
     /// <summary>Why the idle show can't start now, or null.</summary>
@@ -235,7 +238,12 @@ public sealed class ShowController : IDisposable
         {
             var now = Clock.Elapsed;
             var lastInput = _activityAt;
-            if (LastInputTick() is { } tick && _windowsInput.LastInput(now, tick, unchecked((uint)Environment.TickCount)) is var windows && windows > lastInput) lastInput = windows;
+            var inputWhat = _activityWhat;
+            if (LastInputTick() is { } tick && _windowsInput.LastInput(now, tick, unchecked((uint)Environment.TickCount)) is var windows && windows > lastInput)
+            {
+                lastInput = windows;
+                inputWhat = "keyboard, mouse or trackball";
+            }
             var blocked = IdleBlockedBy();
             // A game just ended: wait the full time again (a game played only with a gamepad leaves no Windows input).
             if (_lastBlock == GamePlaying && blocked != GamePlaying)
@@ -254,7 +262,7 @@ public sealed class ShowController : IDisposable
                     StartIdle(now - lastInput);
                     break;
                 case IdleChange.Stop:
-                    if (Active == ShowKind.Idle) Finish(blocked is null ? $"input after {Minutes(now - _idleSince)}" : blocked);
+                    if (Active == ShowKind.Idle) Finish(blocked is null ? $"input after {Minutes(now - _idleSince)}: {inputWhat}" : blocked);
                     break;
             }
         }

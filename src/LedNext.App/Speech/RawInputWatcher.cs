@@ -8,8 +8,9 @@ namespace LedNext.App.Speech;
 /// Notices any key press, joystick or gamepad change while another program (MAME) has the focus, through Windows
 /// Raw Input with <c>RIDEV_INPUTSINK</c> on a hidden message-only window. Only listens between
 /// <see cref="Begin"/> and <see cref="End"/> (gamepads send many reports, so it isn't left on). Keyboard: key
-/// downs only. Joysticks and gamepads: a report that differs from that device's previous one (the first report of
-/// each device is only remembered). Mouse and trackball movement is not watched. UI thread only. Never throws:
+/// downs only. Joysticks and gamepads (read through the device's HID description, <see cref="HidDevice"/>): a button
+/// or hat change, or an axis moved over a quarter of its range from where it rested in the device's first report;
+/// the small wobble of an analog stick, wheel or pedal doesn't count. Mouse and trackball movement is not watched. UI thread only. Never throws:
 /// a failure is logged and the watcher stays off. Windows keeps one raw-input registration per process, so speech
 /// and the idle show share <see cref="Shared"/>: it listens while at least one of them has called Begin.
 /// </summary>
@@ -28,6 +29,7 @@ public sealed class RawInputWatcher : IDisposable
     private HwndSource? _window;
     private bool _listening;
     private readonly Dictionary<IntPtr, byte[]> _last = new();
+    private readonly Dictionary<IntPtr, HidDevice?> _devices = new();
 
     /// <summary>Raised on the UI thread with what was pressed or moved ("key", "HID\VID_D209&PID_0410…").</summary>
     public event Action<string>? Input;
@@ -40,6 +42,7 @@ public sealed class RawInputWatcher : IDisposable
         {
             _window ??= CreateWindow();
             _last.Clear();
+            ForgetDevices(); // each device's resting position is learnt again from its first report
             if (!Register(RIDEV_INPUTSINK, _window.Handle))
             {
                 AppLog.Warn($"Speech: could not watch the controls (RegisterRawInputDevices error {Marshal.GetLastWin32Error()}); input won't stop the speech.");
@@ -108,6 +111,16 @@ public sealed class RawInputWatcher : IDisposable
             if (length <= 0 || length > 4096) return null;
             var report = new byte[length];
             Marshal.Copy(data + 8, report, 0, length);
+            if (!_devices.TryGetValue(header.hDevice, out var device))
+                _devices[header.hDevice] = device = HidDevice.Open(header.hDevice);
+            if (device is not null)
+            {
+                bool used = false;
+                for (int i = 0; i + sizeHid <= length; i += sizeHid)
+                    used |= device.Used(report.AsSpan(i, sizeHid)) is not null;
+                return used ? DeviceName(header.hDevice) : null;
+            }
+            // No HID description: any change counts (the old way; analog jitter also counts).
             bool changed = _last.TryGetValue(header.hDevice, out var before) && !before.AsSpan().SequenceEqual(report);
             _last[header.hDevice] = report;
             return changed ? DeviceName(header.hDevice) : null;
@@ -127,10 +140,17 @@ public sealed class RawInputWatcher : IDisposable
         return vid >= 0 && name.Length >= vid + 17 ? $"joystick {name.Substring(vid, 17)}" : "a joystick";
     }
 
+    private void ForgetDevices()
+    {
+        foreach (var d in _devices.Values) d?.Dispose();
+        _devices.Clear();
+    }
+
     public void Dispose()
     {
         _owners.Clear();
         End();
+        ForgetDevices();
         _window?.Dispose();
         _window = null;
     }

@@ -80,6 +80,14 @@ public static class PluginHost
         }
     }
 
+    private static int _startedSent;
+
+    /// <summary>Sends "started" the first time it is called in this LaunchBox / BigBox process.</summary>
+    public static void SendStartedOnce()
+    {
+        if (Interlocked.Exchange(ref _startedSent, 1) == 0) Send(FrontEndEvents.Started);
+    }
+
     private static readonly object SelectionLock = new();
     private static string? _lastSelectedId;
     private static readonly HashSet<string> SelectionSources = new();
