@@ -151,6 +151,10 @@ Tested on a 4-player cabinet with two Ultimarc PacLED64 boards, LaunchBox/BigBox
 LEDBlinky.exe stand-in: they run it as they would LEDBlinky), Attract-Mode, ES-DE, RetroBat, Playnite, PinballX
 (LED-Next plugins and scripts) and PinUP Popper (game start and exit). Not Batocera (Linux) or GameEx.
 
+**Lights from UCR-Next** (new): UCR-Next's *New profile from a game's readme* sends the buttons a game uses; LED-Next
+keeps them as a template and lights them for that game when its name matches one game without lights of your own
+(see [docs/FRONT_ENDS.md](docs/FRONT_ENDS.md#lights-from-ucr-next)).
+
 **Not yet:** LEDBlinky animations (`.lwax`), BigBox playlists, and lighting by front-end section.
 
 **Needs:** Windows 10 or 11, the .NET 8 Desktop Runtime (or the self-contained build), and, for Ultimarc boards (PacLED64,

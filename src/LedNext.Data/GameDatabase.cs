@@ -429,6 +429,31 @@ public sealed partial class GameDatabase : IGameLibrary
         return r.Read() ? ReadGame(r) : null;
     }
 
+    /// <summary>
+    /// The games a title names, on any platform: LaunchBox games with that title (as matched by the last LaunchBox read),
+    /// else games whose description or name is that title. Case-insensitive; distinct (platform, game).
+    /// </summary>
+    public List<(string Platform, string Game)> FindGamesByTitle(string title)
+    {
+        var list = new List<(string, string)>();
+        if (string.IsNullOrWhiteSpace(title)) return list;
+        using var c = Connect();
+        foreach (var sql in new[]
+        {
+            "SELECT DISTINCT platform, game FROM launchbox_games WHERE title = $t COLLATE NOCASE ORDER BY platform, game",
+            "SELECT platform, name FROM games WHERE description = $t COLLATE NOCASE OR name = $t COLLATE NOCASE ORDER BY platform, name",
+        })
+        {
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("$t", title.Trim());
+            using var r = cmd.ExecuteReader();
+            while (r.Read()) list.Add((r.GetString(0), r.GetString(1)));
+            if (list.Count > 0) break;
+        }
+        return list;
+    }
+
     // ---- Button banners --------------------------------------------------------------------------
 
     /// <summary>Buttons a MAME rom uses according to its button banner (null: no banner read for it).</summary>

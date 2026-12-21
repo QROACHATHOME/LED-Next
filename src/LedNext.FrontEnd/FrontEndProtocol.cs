@@ -24,7 +24,20 @@ public static class FrontEndEvents
     /// <summary>The front end's screensaver started / stopped (LedNextCmd; logged, LED-Next has its own idle show).</summary>
     public const string ScreensaverStart = "screensaver-start";
     public const string ScreensaverStop = "screensaver-stop";
+    /// <summary>
+    /// The buttons a game uses, sent by UCR-Next's "new profile from a game's readme" (<see cref="FrontEndMessage.Lights"/>).
+    /// LED-Next keeps them as a template and, when the title names one game without lights of the user's own, as that game's lights.
+    /// </summary>
+    public const string Lights = "lights";
 }
+
+/// <summary>One control a game uses, in a <see cref="FrontEndEvents.Lights"/> message.</summary>
+/// <param name="Control">The panel control's id ("P1_B1"), as the sender's panel layout names it.</param>
+/// <param name="Kind">"button", "stick", "start" or "coin": used when the id isn't on LED-Next's panel.</param>
+/// <param name="Player">1-4 (0 = shared).</param>
+/// <param name="Number">The button's number for the player (1 = first), for <paramref name="Kind"/> "button".</param>
+/// <param name="Label">What it does in the game ("push"), shown and spoken by LED-Next.</param>
+public sealed record FrontEndLight(string Control, string? Kind = null, int Player = 0, int Number = 0, string? Label = null);
 
 /// <param name="Event">One of <see cref="FrontEndEvents"/>.</param>
 /// <param name="Source">"LaunchBox", "BigBox", "LED-Next"…</param>
@@ -39,7 +52,8 @@ public sealed record FrontEndMessage(
     string? Title = null,
     string? Platform = null,
     string? ApplicationPath = null,
-    long? SentAtMs = null)
+    long? SentAtMs = null,
+    IReadOnlyList<FrontEndLight>? Lights = null)
 {
     public bool HasGame => !string.IsNullOrWhiteSpace(GameId) || !string.IsNullOrWhiteSpace(Title);
 
@@ -58,6 +72,13 @@ public static class FrontEndProtocol
 
     /// <summary>Longest line accepted; anything longer is not one of our messages.</summary>
     public const int MaxLineLength = 16 * 1024;
+
+    /// <summary>
+    /// Messages left while LED-Next wasn't running (one JSON message per *.json file): LED-Next handles and deletes
+    /// them when it starts. %LOCALAPPDATA%\LED-Next\inbox, the same for every copy of LED-Next.
+    /// </summary>
+    public static string InboxFolder =>
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LED-Next", "inbox");
 
     private static readonly JsonSerializerOptions Json = new()
     {

@@ -79,6 +79,23 @@ space, as in LEDBlinky. `--source NAME` in front names the front end in LED-Next
 that ran the tool). `--es-de <event> <args>` and `--retrobat <event> <args>` read EmulationStation's script
 arguments. Every command is written to `logs\led-next-commands.log`, with what was done with it.
 
+## Lights from UCR-Next
+[UCR-Next](https://github.com/QROACHATHOME/UCR-Next)'s *New profile from a game's readme* can send the buttons a game
+uses (with what each does, e.g. "push") to LED-Next, as a `lights` message on the same pipe; when LED-Next isn't
+running it leaves the message in `%LOCALAPPDATA%\LED-Next\inbox`, which LED-Next reads (and empties) when it starts.
+
+- The lights are always kept as a template, **UCR-Next: *game name*** (Games tab → Templates), to apply anywhere.
+- When the game name (and the platform, if one was given) names exactly **one** game that has **no lights of your own**,
+  they are also saved as that game's lights: buttons red, blue, yellow… in order, start / coin / stick white, with
+  the labels (shown, and spoken at launch).
+- Otherwise — no such game, several, or your own lights already — only the template is made; the status bar and the
+  log say which. Nothing on the panel changes when the message arrives.
+- Controls are matched by panel id (`P1_B1`) through your control map, else by kind and number (button 2 of
+  player 1 → `P1_BUTTON2`); ones not on this panel (a joystick on a panel without stick LEDs) are listed in the log.
+
+The message, one line of JSON:
+`{"event":"lights","source":"UCR-Next","title":"…","platform":"…","applicationPath":"game.exe","lights":[{"control":"P1_B1","kind":"button","player":1,"number":1,"label":"push"}]}`
+
 ## Trying one and reporting back
 1. Set it up from the Front ends tab, start LED-Next, then the front end.
 2. Browse a few games, start one, quit it, close the front end.

@@ -813,13 +813,26 @@ public sealed partial class GamesViewModel : ObservableObject
 
     partial void OnSelectedTemplateChanged(LightTemplate? value)
     {
-        if (value is not null) PreviewTemplate(value);
+        if (value is not null && !_quietTemplates) PreviewTemplate(value);
     }
 
     [ObservableProperty] private string _newTemplateName = "";
 
     public string ApplySelectedText => $"Apply to {_selectedRows.Count:N0} selected";
     public string ApplyAllText => $"Apply to all {_matchCount:N0} matches";
+
+    /// <summary>
+    /// A template was added from outside the tab (lights sent by UCR-Next): list it, keeping the selection and without a
+    /// preview, so the panel keeps what the front end shows.
+    /// </summary>
+    public void TemplateAdded(string name)
+    {
+        _quietTemplates = true;
+        try { LoadTemplates(SelectedTemplate?.Name); }
+        finally { _quietTemplates = false; }
+    }
+
+    private bool _quietTemplates;
 
     private void LoadTemplates(string? select = null)
     {

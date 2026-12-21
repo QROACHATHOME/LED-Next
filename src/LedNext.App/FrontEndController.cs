@@ -8,6 +8,7 @@ using LedNext.Core.FrontEnd;
 using LedNext.Core.Games;
 using LedNext.Core.Lighting;
 using LedNext.Core.Outputs;
+using LedNext.Data;
 using LedNext.FrontEnd;
 
 namespace LedNext.App;
@@ -59,6 +60,7 @@ public sealed class FrontEndController : IDisposable
         {
             _server.Start();
             _main.FrontEndStatus = "Front end: waiting for a front end";
+            _dispatcher.BeginInvoke(ReadInbox, DispatcherPriority.Background);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -71,6 +73,7 @@ public sealed class FrontEndController : IDisposable
     private void Handle(FrontEndMessage m, TimeSpan received, long? pipeMs)
     {
         var handled = Clock.Elapsed;
+        if (m.Event == FrontEndEvents.Lights) { SaveLights(m); return; }
         if (m.Event != FrontEndEvents.Select) AppLog.Info($"Front end: {m}");
         _shows.FrontEndEvent(m);
         if (m.Event == FrontEndEvents.Started)
@@ -139,6 +142,55 @@ public sealed class FrontEndController : IDisposable
         // Button labels read aloud: after a launch, stopped by the exit.
         if (launch && lights is not null) _lamps.Speech.GameLaunched(lights, what);
         else if (closed || m.Event == FrontEndEvents.Exit) _lamps.Speech.Stop(closed ? "the front end closed" : "front end exit");
+    }
+
+    /// <summary>
+    /// Lights another program sent (UCR-Next's readme wizard): saved as a template, and on the game when its title names one
+    /// game without lights of the user's own. Nothing on the panel changes now.
+    /// </summary>
+    private void SaveLights(FrontEndMessage m)
+    {
+        var db = _session.Games;
+        var source = m.Source ?? "Lights";
+        if (db is null)
+        {
+            AppLog.Warn($"{source}: lights for '{m.Title}' not saved: the game library isn't open.");
+            return;
+        }
+        try
+        {
+            var config = _session.Config;
+            var result = ExternalLights.Apply(db, m, config.ControlMap, config.Panel, config.Games.LaunchBoxPlatformMap);
+            AppLog.Info(result.Message);
+            _main.FrontEndStatus = result.Message;
+            _main.Games.TemplateAdded(result.Template);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error($"{source}: saving the lights for '{m.Title}' failed", ex);
+        }
+    }
+
+    /// <summary>Messages left in the inbox while LED-Next wasn't running (UCR-Next's lights): handled once, then deleted.</summary>
+    private void ReadInbox()
+    {
+        var folder = FrontEndProtocol.InboxFolder;
+        if (!Directory.Exists(folder)) return;
+        foreach (var file in Directory.GetFiles(folder, "*.json").OrderBy(File.GetLastWriteTimeUtc))
+        {
+            try
+            {
+                var text = File.ReadAllText(file).Replace("\r", "").Trim();
+                var m = FrontEndProtocol.Parse(text.Replace("\n", " "));
+                if (m is { Event: FrontEndEvents.Lights }) { AppLog.Info($"Inbox: {Path.GetFileName(file)}"); SaveLights(m); }
+                else AppLog.Warn($"Inbox: {Path.GetFileName(file)} is not a lights message; deleted.");
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Warn($"Inbox: couldn't read {Path.GetFileName(file)} ({ex.Message}).");
+            }
+        }
     }
 
     /// <summary>The game LightGame resolved last (platform, game), for the ServoStik.</summary>
